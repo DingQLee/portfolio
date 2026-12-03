@@ -3911,6 +3911,7 @@ function boot() {
     renderer.setSize(renderWidth, renderHeight, false);
 
     camera.aspect = w / h;
+    camera.fov = window.matchMedia("(max-width: 900px)").matches ? 48 : 44;
     const s = camera.aspect < 1 ? 1.45 : 1;
     camY = 10.5 * s;
     camZ = 8.8 * s;
@@ -4084,6 +4085,7 @@ function boot() {
     if (!photoPanelEl || !photoToggleEl) return;
     if (open && !photoViewer.photos.length) return;
     photoViewer.open = open;
+    if (stage) stage.classList.toggle("is-photos-open", open);
 
     if (open) {
       photoViewer.index = 0;

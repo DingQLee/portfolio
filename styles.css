@@ -1092,7 +1092,7 @@ body {
   flex: none;
   align-self: center;
   height: var(--photo-h);
-  width: auto;
+  width: calc(var(--photo-h) * 4 / 3);
   border: 2px solid var(--border-light);
   border-radius: 18px;
   background: #050806;
@@ -1102,11 +1102,11 @@ body {
 }
 
 .photo-frame.is-tall {
-  aspect-ratio: 1 / 1;
+  width: var(--photo-h);
 }
 
 .photo-frame.is-wide {
-  aspect-ratio: 4 / 3;
+  width: calc(var(--photo-h) * 4 / 3);
 }
 
 .photo-frame:focus-visible {
@@ -1411,6 +1411,12 @@ body {
 
 /* ---------- Responsive ---------- */
 
+@media (max-width: 900px) {
+  .game.is-photos-open .project-detail {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .brand-tag {
     display: none;
@@ -1471,8 +1477,9 @@ body {
   }
 
   .project-detail {
+    flex: 0 1 auto;
     width: min(320px, 80vw);
-    max-height: none;
+    max-height: 50vh;
   }
 
   .brand-actions {

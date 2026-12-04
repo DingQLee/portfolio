@@ -67,7 +67,7 @@ function boot() {
   let camY = 10.5;
   let camZ = 8.8;
   let renderHeight = 230;
-  const lookY = 0.9;
+  let lookY = 0.9;
 
   const frameAspect = (stage.clientWidth || 1) / (stage.clientHeight || 1);
   {
@@ -2809,6 +2809,7 @@ function boot() {
     cinematic.jumpT = 0;
     cinematic.allowExit = false;
     cinematic.baseFacing = character.rotation.y;
+    if (stage) stage.classList.add("is-cinematic");
 
     if (key === "truck" && truckState.truck) {
       truckState.truck.getWorldPosition(cinematicTmp);
@@ -3023,6 +3024,7 @@ function boot() {
           cinematic.phase = "idle";
           cinematic.key = null;
           cinematic.config = null;
+          if (stage) stage.classList.remove("is-cinematic");
           if (cinematicLayerEl) {
             cinematicLayerEl.classList.remove("is-active", "is-ready");
           }
@@ -3744,7 +3746,15 @@ function boot() {
       b.bounceT += dt * 7;
       character.position.x = b.center.x;
       character.position.z = b.center.z;
-      character.position.y = b.topY + Math.abs(Math.sin(b.bounceT)) * 0.22;
+      const hop = Math.abs(Math.sin(b.bounceT));
+      character.position.y = b.topY + hop * 0.22;
+
+      const land = (1 - hop) * (1 - hop);
+      rig.armL.rotation.x = -0.32 * hop;
+      rig.armR.rotation.x = -0.32 * hop;
+      rig.armL.rotation.z = 0.16 + hop * 0.12;
+      rig.armR.rotation.z = -0.16 - hop * 0.12;
+      rig.head.rotation.x = THREE.MathUtils.degToRad(5) * land;
     }
   }
 
@@ -3913,10 +3923,19 @@ function boot() {
     renderer.setSize(renderWidth, renderHeight, false);
 
     camera.aspect = w / h;
-    camera.fov = window.matchMedia("(max-width: 900px)").matches ? 48 : 44;
+    const mobile = window.matchMedia("(max-width: 900px)").matches;
+    camera.fov = mobile ? 48 : 44;
     const s = camera.aspect < 1 ? 1.45 : 1;
-    camY = 10.5 * s;
-    camZ = 8.8 * s;
+    if (mobile) {
+      const portrait = camera.aspect < 1;
+      camY = portrait ? 17 : 13;
+      camZ = portrait ? 14.5 : 11;
+      lookY = portrait ? 5 : 3.2;
+    } else {
+      camY = 10.5 * s;
+      camZ = 8.8 * s;
+      lookY = 0.9;
+    }
     camera.position.set(camX, camY, camZ);
     camera.lookAt(camX, lookY, 0);
     camera.updateProjectionMatrix();
@@ -4090,7 +4109,7 @@ function boot() {
     }
   }
 
-  const VIEW_LABELS = { desc: "Project info", photo: "Photos", hidden: "Hidden" };
+  const VIEW_LABELS = { desc: "Description", photo: "Photos", hidden: "Hidden" };
 
   function syncPhotoPanel() {
     if (!photoPanelEl || !photoToggleEl) return;
@@ -4114,7 +4133,7 @@ function boot() {
     const next = {
       desc: hasPhotos ? "photos" : "hidden",
       photo: "hidden",
-      hidden: "project info"
+      hidden: "description"
     }[viewMode.current];
 
     photoToggleEl.textContent = VIEW_LABELS[viewMode.current];

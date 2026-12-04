@@ -1335,24 +1335,49 @@ body {
   left: 50%;
   max-width: min(640px, 86vw);
   margin: 0;
-  padding: 8px 16px;
-  border: 2px solid var(--border);
-  background: var(--panel);
+  padding: 11px 20px;
+  border: 2px solid #241d08;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf4 0%, #ffe89f 100%);
   box-shadow: 3px 3px 0 #000;
-  color: var(--text);
+  color: #241d08;
   font-size: clamp(0.66rem, 1.6vw, 0.92rem);
+  font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.5;
   text-align: center;
+  overflow: hidden;
   transform: translateX(-50%) translateY(-8px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s steps(4), transform 0.25s steps(4);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .cinematic-comment.is-visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+  animation: commentPop 0.55s cubic-bezier(0.2, 1.5, 0.45, 1) both;
+}
+
+@keyframes commentPop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) scale(0.7) rotate(-3deg);
+    box-shadow: 3px 3px 0 #000, 0 0 0 rgba(255, 226, 120, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-5px) scale(1.06) rotate(2deg);
+    box-shadow: 3px 3px 0 #000, 0 0 28px 7px rgba(255, 226, 120, 0.85);
+  }
+  75% {
+    transform: translateX(-50%) translateY(1px) scale(0.98) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1) rotate(0deg);
+    box-shadow: 3px 3px 0 #000, 0 0 0 rgba(255, 226, 120, 0);
+  }
 }
 
 .steam-popup {
@@ -1364,36 +1389,98 @@ body {
   flex-direction: column;
   gap: 4px;
   max-width: min(320px, 78vw);
-  padding: 12px 16px;
-  border: 2px solid var(--border-light);
-  background: var(--panel);
+  padding: 13px 18px;
+  border: 2px solid #241d08;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf4 0%, #ffe89f 100%);
   box-shadow: 4px 4px 0 #000;
+  overflow: hidden;
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity 0.25s steps(4), transform 0.25s steps(4);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .steam-popup.is-visible {
   opacity: 1;
   transform: translateY(0);
+  animation: steamPop 0.6s cubic-bezier(0.2, 1.5, 0.45, 1) both;
+}
+
+.cinematic-comment::after,
+.steam-popup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.9) 48%,
+    transparent 64%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+
+.cinematic-comment.is-visible::after,
+.steam-popup.is-visible::after {
+  animation: cuteShine 0.75s ease-out 0.12s both;
+}
+
+@keyframes cuteShine {
+  from {
+    transform: translateX(-130%);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes steamPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.7) rotate(3deg);
+    box-shadow: 4px 4px 0 #000, 0 0 0 rgba(255, 226, 120, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.05) rotate(-2deg);
+    box-shadow: 4px 4px 0 #000, 0 0 30px 8px rgba(255, 226, 120, 0.85);
+  }
+  75% {
+    transform: translateY(1px) scale(0.98) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+    box-shadow: 4px 4px 0 #000, 0 0 0 rgba(255, 226, 120, 0);
+  }
 }
 
 .steam-popup-kicker {
-  color: var(--accent);
+  position: relative;
+  z-index: 1;
+  color: #a85a00;
   font-size: 0.52rem;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .steam-popup-title {
-  color: var(--text);
+  position: relative;
+  z-index: 1;
+  color: #241d08;
   font-size: 0.9rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
 }
 
 .steam-popup-hint {
-  color: var(--faint);
+  position: relative;
+  z-index: 1;
+  color: #6b5a2a;
   font-size: 0.52rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1427,6 +1514,11 @@ body {
 @media (max-width: 900px) {
   .game.is-mode-photo .project-detail,
   .game.is-mode-hidden .project-detail {
+    display: none;
+  }
+
+  .game.is-cinematic .project-detail,
+  .game.is-cinematic .photo-ui {
     display: none;
   }
 }

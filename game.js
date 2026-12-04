@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { projectDetails } from "./portfolio-data.js";
 
+const assetUrl = (src) => new URL(src, import.meta.url).href;
+
 const canvas = document.getElementById("scene");
 const stage = canvas && canvas.parentElement;
 const hint = document.getElementById("playgroundHint");
@@ -1779,7 +1781,7 @@ function boot() {
 
   const gltfLoader = new GLTFLoader();
   gltfLoader.load(
-    "lop.glb",
+    assetUrl("lop.glb"),
     (gltf) => {
       const model = gltf.scene;
 
@@ -3984,8 +3986,6 @@ function boot() {
     6: [
       { src: "assets/1.png", caption: "Promotional image" },
       { src: "assets/2.png", caption: "Interview scene" },
-      { src: "assets/3.png", caption: "" },
-      { src: "assets/4.png", caption: "" },
       { src: "assets/5.png", caption: "Puzzle game screen" },
       { src: "assets/6.png", caption: "Game reward calculation screen" },
       { src: "assets/7.png", caption: "CV sample of an interviewee" },
@@ -4007,6 +4007,10 @@ function boot() {
     loadToken: 0,
     failStreak: 0
   };
+
+  const VIEW_MODES = ["desc", "photo", "hidden"];
+  const viewMode = { current: "desc" };
+  let portfolioRevealed = false;
 
   let currentBiome = -1;
   let lastHeld = "";
@@ -4058,19 +4062,24 @@ function boot() {
       photoImageEl.onload = () => {
         if (token !== photoViewer.loadToken) return;
         photoViewer.failStreak = 0;
+        photoImageEl.classList.remove("is-broken");
         applyPhotoLayout();
       };
       photoImageEl.onerror = () => {
         if (token !== photoViewer.loadToken) return;
         photoViewer.failStreak++;
-        if (photoViewer.failStreak >= photoViewer.photos.length) return;
+        if (photoViewer.failStreak >= photoViewer.photos.length) {
+          photoImageEl.classList.add("is-broken");
+          return;
+        }
         photoViewer.index = (photoViewer.index + 1) % photoViewer.photos.length;
         renderPhotoSlide();
       };
-      photoImageEl.src = photo.src;
+      photoImageEl.classList.remove("is-broken");
+      photoImageEl.src = assetUrl(photo.src);
       photoImageEl.alt =
         (project ? project.title : "Project") + " — " + (photo.caption || "Screenshot");
-      if (photoImageEl.complete) applyPhotoLayout();
+      if (photoImageEl.complete && photoImageEl.naturalWidth) applyPhotoLayout();
     }
     if (photoCountEl) {
       photoCountEl.textContent =
@@ -4081,11 +4090,12 @@ function boot() {
     }
   }
 
-  function setPhotoPanel(open) {
+  const VIEW_LABELS = { desc: "Project info", photo: "Photos", hidden: "Hidden" };
+
+  function syncPhotoPanel() {
     if (!photoPanelEl || !photoToggleEl) return;
-    if (open && !photoViewer.photos.length) return;
+    const open = viewMode.current === "photo";
     photoViewer.open = open;
-    if (stage) stage.classList.toggle("is-photos-open", open);
 
     if (open) {
       photoViewer.index = 0;
@@ -4094,15 +4104,45 @@ function boot() {
       void photoPanelEl.offsetWidth;
       photoPanelEl.classList.add("is-open");
       photoPanelEl.setAttribute("aria-hidden", "false");
-      photoToggleEl.setAttribute("aria-expanded", "true");
-      photoToggleEl.textContent = "Hide photos";
       renderPhotoSlide();
     } else {
       photoPanelEl.classList.remove("is-open");
       photoPanelEl.setAttribute("aria-hidden", "true");
-      photoToggleEl.setAttribute("aria-expanded", "false");
-      photoToggleEl.textContent = "Photos";
     }
+
+    const hasPhotos = photoViewer.photos.length > 0;
+    const next = {
+      desc: hasPhotos ? "photos" : "hidden",
+      photo: "hidden",
+      hidden: "project info"
+    }[viewMode.current];
+
+    photoToggleEl.textContent = VIEW_LABELS[viewMode.current];
+    photoToggleEl.setAttribute("aria-expanded", open ? "true" : "false");
+    photoToggleEl.setAttribute(
+      "aria-label",
+      "View mode: " + VIEW_LABELS[viewMode.current] + ". Click to show " + next + "."
+    );
+    photoToggleEl.title = "Show " + next;
+  }
+
+  function setViewMode(mode) {
+    if (!VIEW_MODES.includes(mode)) return;
+    if (mode === "photo" && !photoViewer.photos.length) mode = "hidden";
+    viewMode.current = mode;
+    if (stage) {
+      stage.classList.remove("is-mode-desc", "is-mode-photo", "is-mode-hidden");
+      stage.classList.add("is-mode-" + mode);
+    }
+    syncPhotoPanel();
+  }
+
+  function cycleViewMode() {
+    const hasPhotos = photoViewer.photos.length > 0;
+    const order = hasPhotos ? ["desc", "photo", "hidden"] : ["desc", "hidden"];
+    const idx = order.indexOf(viewMode.current);
+    const next = order[(idx + 1) % order.length] || "desc";
+    setViewMode(next);
   }
 
   function nextPhoto() {
@@ -4115,13 +4155,8 @@ function boot() {
   function updatePhotoViewer(i) {
     const photos = i >= 1 ? projectPhotos[i] || [] : [];
     const hasPhotos = photos.length > 0;
-    if (photoUiEl) photoUiEl.classList.toggle("is-visible", hasPhotos);
-
-    if (!hasPhotos) {
-      photoViewer.photos = [];
-      photoViewer.index = 0;
-      setPhotoPanel(false);
-      return;
+    if (photoUiEl) {
+      photoUiEl.classList.toggle("is-visible", portfolioRevealed && i >= 0);
     }
 
     photoViewer.biome = i;
@@ -4131,11 +4166,13 @@ function boot() {
 
     const project = projectDetails[i];
     if (photoTitleEl) photoTitleEl.textContent = project ? project.title : "";
-    renderPhotoSlide();
+    if (hasPhotos) renderPhotoSlide();
+
+    setViewMode(viewMode.current === "photo" && !hasPhotos ? "desc" : viewMode.current);
   }
 
   if (photoToggleEl) {
-    photoToggleEl.addEventListener("click", () => setPhotoPanel(!photoViewer.open));
+    photoToggleEl.addEventListener("click", cycleViewMode);
   }
   if (photoFrameEl) {
     photoFrameEl.addEventListener("click", nextPhoto);
@@ -4197,12 +4234,14 @@ function boot() {
   }
 
   function revealPortfolio() {
+    portfolioRevealed = true;
     if (detailEl) {
       detailEl.classList.remove("is-locked");
       detailEl.classList.remove("is-enter");
       void detailEl.offsetWidth;
       detailEl.classList.add("is-enter");
     }
+    updatePhotoViewer(currentBiome);
     if (introInstructionEl) {
       introInstructionEl.hidden = false;
       requestAnimationFrame(() => introInstructionEl.classList.add("is-visible"));

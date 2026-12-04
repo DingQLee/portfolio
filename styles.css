@@ -607,6 +607,15 @@ body {
   animation: detailIn 0.4s ease;
 }
 
+.game.is-mode-photo .project-detail,
+.game.is-mode-hidden .project-detail {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-14px);
+  pointer-events: none;
+  animation: none !important;
+}
+
 @keyframes detailIn {
   0% {
     opacity: 0;
@@ -1146,6 +1155,10 @@ body {
   user-select: none;
 }
 
+.photo-image.is-broken {
+  visibility: hidden;
+}
+
 .photo-frame.pan-y .photo-image {
   animation: photoPanY 7s linear infinite;
 }
@@ -1412,7 +1425,8 @@ body {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {
-  .game.is-photos-open .project-detail {
+  .game.is-mode-photo .project-detail,
+  .game.is-mode-hidden .project-detail {
     display: none;
   }
 }
@@ -1478,8 +1492,26 @@ body {
 
   .project-detail {
     flex: 0 1 auto;
-    width: min(320px, 80vw);
-    max-height: 50vh;
+    width: min(290px, 78vw);
+    max-height: 42vh;
+  }
+
+  .pd-body {
+    padding: 10px 12px 12px;
+  }
+
+  .pd-desc {
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+
+  .pd-meta {
+    gap: 6px;
+  }
+
+  .photo-toggle {
+    padding: 9px 13px;
+    font-size: 0.58rem;
   }
 
   .brand-actions {

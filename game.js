@@ -459,7 +459,7 @@ function boot() {
       anim: "helpless",
       kicker: "Weird Co.",
       title: "Now on the App Store!",
-      comment: "What does it take to be polite? Your mental health?",
+      comment: "What does it cost to be nice?",
       faceCamera: true,
       camYaw: 0,
       cam: { forward: 2.4, right: 0.8, y: 0.45, lookY: 1.28 }
@@ -485,12 +485,14 @@ function boot() {
     dribblePhase: 0,
     flight: null,
     fall: null,
-    bounce: null
+    bounce: null,
+    returnAnim: null
   };
   let pendingBallGrab = false;
 
   let grabSeq = null;
   let grabBaseFacing = 0;
+  let flaskReturn = null;
   let flaskArmRaise = 0;
   let shootRaise = 0;
   let jumpActive = false;
@@ -534,6 +536,7 @@ function boot() {
     box: null,
     boxState: "ground",
     boxHome: new THREE.Vector3(),
+    boxAnchor: new THREE.Vector3(),
     anchor: new THREE.Vector3(),
     cargoLocal: new THREE.Vector3(),
     worldCenter: new THREE.Vector3(),
@@ -1688,6 +1691,7 @@ function boot() {
     truckState.box = box;
     truckState.boxState = "ground";
     truckState.boxHome.set(gx + HALF * 0.35, 0, 1.2);
+    truckState.boxAnchor.set(gx + HALF * 0.35 - 1.1, 0, 1.2);
     truckState.boxColliderIndex = colliders.push({ x: gx + HALF * 0.35, z: 1.2, r: 0.7 }) - 1;
   }
 
@@ -2771,6 +2775,45 @@ function boot() {
     labState.flaskState = "table";
   }
 
+  function startFlaskReturn() {
+    const flask = labState.flask;
+    if (!flask || labState.flaskState !== "carried") return;
+    const from = new THREE.Vector3();
+    flask.getWorldPosition(from);
+    const to = labState.restLocal.clone();
+    labState.parent.updateWorldMatrix(true, false);
+    labState.parent.localToWorld(to);
+    scene.attach(flask);
+    flaskReturn = { t: 0, dur: 0.75, from, to };
+    labState.flaskState = "returning";
+  }
+
+  function updateFlaskReturn(dt) {
+    if (!flaskReturn) return;
+    const flask = labState.flask;
+    if (!flask) {
+      flaskReturn = null;
+      return;
+    }
+    flaskReturn.t += dt;
+    const p = Math.min(1, flaskReturn.t / flaskReturn.dur);
+    const e = smoothStep(p);
+    flask.position.lerpVectors(flaskReturn.from, flaskReturn.to, e);
+    flask.position.y += Math.sin(Math.PI * p) * 0.45;
+    flask.rotation.x += dt * 7;
+    flask.rotation.z += dt * 5;
+    flask.scale.setScalar(0.8 + 0.2 * e);
+    if (p >= 1) {
+      labState.parent.add(flask);
+      flask.position.copy(labState.restLocal);
+      flask.rotation.set(0, 0, 0);
+      flask.scale.setScalar(1);
+      flask.visible = true;
+      labState.flaskState = "table";
+      flaskReturn = null;
+    }
+  }
+
   function giveFlask() {
     if (!labState.flask || labState.flaskState !== "carried") return;
     if (labState.flask.parent) labState.flask.parent.remove(labState.flask);
@@ -3114,12 +3157,15 @@ function boot() {
     };
   }
 
-  function dropBall() {
+  function returnBallHome() {
     if (ballState.state !== "carried" || !ballState.mesh) return;
-    ballState.state = "floor";
-    const bx = Math.min(ballState.fieldMax - 0.6, Math.max(ballState.fieldMin + 0.6, character.position.x));
-    ballState.mesh.position.set(bx, 0.28, character.position.z);
-    ballState.rest.set(bx, 0.28, character.position.z);
+    ballState.state = "returning";
+    ballState.returnAnim = {
+      t: 0,
+      dur: 0.75,
+      from: ballState.mesh.position.clone(),
+      to: ballState.center.clone()
+    };
     gatherTime = 0.45;
   }
 
@@ -3163,7 +3209,7 @@ function boot() {
 
     if (bs.state === "carried") {
       if (character.position.x < bs.fieldMin || character.position.x > bs.fieldMax) {
-        dropBall();
+        returnBallHome();
         return;
       }
       const f = character.rotation.y;
@@ -3174,6 +3220,25 @@ function boot() {
       bs.dribblePhase += dt * 11;
       const y = 0.28 + Math.abs(Math.sin(bs.dribblePhase)) * 0.9;
       bs.mesh.position.set(wx, y, wz);
+      return;
+    }
+
+    if (bs.state === "returning" && bs.returnAnim) {
+      const r = bs.returnAnim;
+      r.t += dt;
+      const p = Math.min(1, r.t / r.dur);
+      const e = smoothStep(p);
+      bs.mesh.position.lerpVectors(r.from, r.to, e);
+      bs.mesh.position.y += Math.sin(Math.PI * p) * 1.0;
+      bs.mesh.rotation.x += dt * 8;
+      if (p >= 1) {
+        bs.mesh.position.copy(bs.center);
+        bs.mesh.rotation.set(0, 0, 0);
+        bs.rest.copy(bs.center);
+        bs.state = "floor";
+        bs.returnAnim = null;
+        if (bs.mat) bs.mat.opacity = 1;
+      }
       return;
     }
 
@@ -3547,7 +3612,7 @@ function boot() {
   function handleBoxTap() {
     const ts = truckState;
     if (ts.boxState === "ground") {
-      motion.target = new THREE.Vector3(ts.boxHome.x, 0, ts.boxHome.z + 1.1);
+      motion.target = ts.boxAnchor.clone();
       pendingBoxGrab = true;
     }
   }
@@ -3564,10 +3629,15 @@ function boot() {
     const ts = truckState;
 
     if (pendingBoxGrab && ts.boxState === "ground") {
-      const d = Math.hypot(character.position.x - ts.boxHome.x, character.position.z - ts.boxHome.z);
-      if (d < 1.9 && !boxGrabSeq) {
+      const d = Math.hypot(character.position.x - ts.boxAnchor.x, character.position.z - ts.boxAnchor.z);
+      if (d < 0.5 && !boxGrabSeq) {
         pendingBoxGrab = false;
         motion.target = null;
+        character.position.x = ts.boxAnchor.x;
+        character.position.z = ts.boxAnchor.z;
+        const ang = Math.atan2(ts.boxHome.x - ts.boxAnchor.x, ts.boxHome.z - ts.boxAnchor.z);
+        motion.facing = ang;
+        character.rotation.y = ang;
         boxGrabSeq = { t: 0, dur: 0.7 };
       }
     }
@@ -4171,6 +4241,16 @@ function boot() {
     renderPhotoSlide();
   }
 
+  function updateViewNudge() {
+    if (!photoToggleEl) return;
+    const holdingFlask = labState.flaskState === "carried";
+    const holdingBall = ballState.state === "carried" || ballState.state === "aiming";
+    const inCourt = court.phase !== "idle" && court.phase !== "done";
+    const nudge =
+      viewMode.current === "desc" && (holdingFlask || holdingBall || inCourt);
+    photoToggleEl.classList.toggle("is-nudge", nudge);
+  }
+
   function updatePhotoViewer(i) {
     const photos = i >= 1 ? projectPhotos[i] || [] : [];
     const hasPhotos = photos.length > 0;
@@ -4308,7 +4388,11 @@ function boot() {
 
   function setBiome(i) {
     if (i === currentBiome) return;
+    const prevBiome = currentBiome;
     currentBiome = i;
+    if (prevBiome === 1 && i !== 1 && labState.flaskState === "carried") {
+      startFlaskReturn();
+    }
     const targetRenderHeight = i === 3 ? 900 : i === 4 || i === 6 ? 720 : 230;
     if (targetRenderHeight !== renderHeight) {
       renderHeight = targetRenderHeight;
@@ -4449,7 +4533,9 @@ function boot() {
       }
     }
 
+    updateFlaskReturn(dt);
     updateHeldText();
+    updateViewNudge();
 
     if (rabbit.ready) {
       if (rabbit.waitTimer > 0) {

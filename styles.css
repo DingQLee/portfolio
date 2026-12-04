@@ -1072,6 +1072,40 @@ body {
   box-shadow: 3px 4px 0 #000;
 }
 
+.photo-toggle.is-nudge {
+  animation: none;
+}
+
+@keyframes descNudge {
+  0%,
+  58%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    box-shadow: 3px 3px 0 #000, 0 0 0 0 rgba(244, 210, 74, 0);
+  }
+  66% {
+    transform: translateY(-2px) rotate(-3deg) scale(1.06);
+    box-shadow: 3px 5px 0 #000, 0 0 0 4px rgba(244, 210, 74, 0.4);
+  }
+  74% {
+    transform: translateY(-2px) rotate(3deg) scale(1.06);
+    box-shadow: 3px 5px 0 #000, 0 0 0 6px rgba(244, 210, 74, 0.22);
+  }
+  82% {
+    transform: translateY(-1px) rotate(-2deg) scale(1.04);
+  }
+  90% {
+    transform: translateY(0) rotate(0deg) scale(1);
+    box-shadow: 3px 3px 0 #000, 0 0 0 0 rgba(244, 210, 74, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-toggle.is-nudge {
+    animation: none;
+  }
+}
+
 .photo-panel {
   pointer-events: auto;
   display: flex;
@@ -1521,6 +1555,10 @@ body {
   .game.is-cinematic .photo-ui {
     display: none;
   }
+
+  .photo-toggle.is-nudge {
+    animation: descNudge 1.8s ease-in-out infinite;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1616,5 +1654,11 @@ body {
 
   .sv-window {
     max-height: 92vh;
+  }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .photo-toggle.is-nudge {
+    animation: none;
   }
 }
